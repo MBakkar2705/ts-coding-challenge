@@ -4,7 +4,7 @@ setDefaultTimeout(20000); // Augmente le délai à 20 secondes
 
 import {
   TransferTransaction, Hbar,
-  AccountBalanceQuery,
+  // AccountBalanceQuery, // Retirée : supprimée par Hedera (nœuds v0.77, 2026), remplacée par le Mirror Node
   AccountId,
   Client,
   PrivateKey, RequestType,
@@ -14,6 +14,7 @@ import {
 import { HbarUnit } from "@hashgraph/sdk"; // Ajoute l'import de HbarUnit
 import { KeyList } from "@hashgraph/sdk"; // Ajoute KeyList pour gestion clé threshold
 import { accounts } from "../../src/config";
+import { getHbarBalance } from "../../src/mirror"; // Soldes lus sur le Mirror Node
 import assert from "node:assert";
 import ConsensusSubmitMessage = RequestType.ConsensusSubmitMessage;
 
@@ -30,11 +31,16 @@ Given(/^a first account with more than (\d+) hbars$/, async function (expectedBa
     this.privKey = privKey
     client.setOperator(this.account, privKey);
 
-    //Create the query request
-    const query = new AccountBalanceQuery().setAccountId(account);
-    const balance = await query.execute(client)
-    console.log(`✅ Vérification finale du solde: ${balance.hbars.toBigNumber().toNumber()} hbars`);
-    assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, "⚠️ Solde toujours insuffisant après transfert !");
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // //Create the query request
+    // const query = new AccountBalanceQuery().setAccountId(account);
+    // const balance = await query.execute(client)
+    // console.log(`✅ Vérification finale du solde: ${balance.hbars.toBigNumber().toNumber()} hbars`);
+    // assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, "⚠️ Solde toujours insuffisant après transfert !");
+    // Solde HBAR lu sur le Mirror Node (voir src/mirror.ts)
+    const hbars = await getHbarBalance(account.toString());
+    console.log(`✅ Vérification finale du solde: ${hbars} hbars`);
+    assert.ok(hbars > expectedBalance, "⚠️ Solde toujours insuffisant après transfert !");
 });
 
 
@@ -118,11 +124,16 @@ Given(/^A second account with more than (\d+) hbars$/, async function (expectedB
 
     client.setOperator(this.secondAccount, secondPrivKey); // 🔥 Assurer que le client peut utiliser le second compte
 
-    // 🔍 Vérification du solde avant transfert
-    const query = new AccountBalanceQuery().setAccountId(this.secondAccount);
-    const balance = await query.execute(client);
-    console.log(`✅ Solde du second compte : ${balance.hbars.toBigNumber().toNumber()} hbars`);
-    assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, "⚠️ Solde toujours insuffisant !");
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // // 🔍 Vérification du solde avant transfert
+    // const query = new AccountBalanceQuery().setAccountId(this.secondAccount);
+    // const balance = await query.execute(client);
+    // console.log(`✅ Solde du second compte : ${balance.hbars.toBigNumber().toNumber()} hbars`);
+    // assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, "⚠️ Solde toujours insuffisant !");
+    // 🔍 Vérification du solde avant transfert, lu sur le Mirror Node (voir src/mirror.ts)
+    const hbars = await getHbarBalance(this.secondAccount.toString());
+    console.log(`✅ Solde du second compte : ${hbars} hbars`);
+    assert.ok(hbars > expectedBalance, "⚠️ Solde toujours insuffisant !");
 });
 
 Given(/^A (\d+) of (\d+) threshold key with the first and second account$/, async function (m: number, n: number) {

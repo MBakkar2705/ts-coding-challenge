@@ -17,7 +17,6 @@
     "@hashgraph/sdk": "2.65.1",
     "@types/cucumber": "7.0.3",
     "@types/node": "22.15.24",
-    "cucumber-pretty": "6.0.1",
     "cucumber-tsflow": "4.5.2",
     "dotenv": "^18.0.10",
     "mocha": "11.5.0",

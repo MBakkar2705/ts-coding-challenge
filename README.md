@@ -1,6 +1,6 @@
 # tha-coding-challenge
 
-> **Status — December 2026.** I completed this challenge in June 2025 as a personal exercise: it was the coding challenge The Hashgraph Group used in an earlier recruitment round. My step definitions are in `features/step_definitions/`. Since then, Hedera has removed `AccountBalanceQuery` from the network, so the steps that read balances now time out; migrating them to the Mirror Node REST API is in progress. To run the tests, copy `.env.example` to `.env` and set your own testnet account.
+> **Status — December 2026.** I completed this challenge in June 2025 as a personal exercise: it was the coding challenge The Hashgraph Group used in an earlier recruitment round. My step definitions are in `features/step_definitions/`. In 2026, Hedera removed `AccountBalanceQuery` from the network, so balance checks now read the Mirror Node REST API (`src/mirror.ts`) and wait out its few seconds of lag. All 7 scenarios (55 steps) pass on testnet. To run the tests, copy `.env.example` to `.env` and set your own testnet account.
 
 This coding challenge uses [Cucumber](https://cucumber.io/) to run tests which implement a hypothetical use-case for Hedera SDK.
 

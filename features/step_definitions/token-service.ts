@@ -1,6 +1,8 @@
 import { Given, Then, When } from "@cucumber/cucumber";
 import { accounts } from "../../src/config";
-import { AccountBalanceQuery, AccountId, Client, PrivateKey } from "@hashgraph/sdk";
+// AccountBalanceQuery retirée de l'import : supprimée par Hedera (nœuds v0.77, 2026), remplacée par le Mirror Node.
+import { AccountId, Client, PrivateKey, Status } from "@hashgraph/sdk";
+import { getHbarBalance, getTokenBalance, waitForTokenBalance } from "../../src/mirror"; // Soldes lus sur le Mirror Node
 
 import { TokenCreateTransaction } from "@hashgraph/sdk";
 import { TokenInfoQuery } from "@hashgraph/sdk";
@@ -31,13 +33,19 @@ Given(/^A Hedera account with more than (\d+) hbar$/, async function (expectedBa
 
     console.log(`🔍 Vérification du solde du compte : ${this.account}`);
 
-    const query = new AccountBalanceQuery().setAccountId(this.account);
-    const balance = await query.execute(client);
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // const query = new AccountBalanceQuery().setAccountId(this.account);
+    // const balance = await query.execute(client);
+    // console.log(`✅ Solde actuel : ${balance.hbars.toBigNumber().toNumber()} hbars`);
+    // assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, 
+        // `⚠️ Solde insuffisant ! Attendu : ${expectedBalance}, Reçu : ${balance.hbars.toBigNumber().toNumber()}`);
+    // Solde HBAR lu sur le Mirror Node (voir src/mirror.ts)
+    const hbars = await getHbarBalance(this.account.toString());
 
-    console.log(`✅ Solde actuel : ${balance.hbars.toBigNumber().toNumber()} hbars`);
+    console.log(`✅ Solde actuel : ${hbars} hbars`);
 
-    assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, 
-        `⚠️ Solde insuffisant ! Attendu : ${expectedBalance}, Reçu : ${balance.hbars.toBigNumber().toNumber()}`);
+    assert.ok(hbars > expectedBalance, 
+        `⚠️ Solde insuffisant ! Attendu : ${expectedBalance}, Reçu : ${hbars}`);
 });
 
 When(/^I create a token named Test Token \(HTT\)$/, async function () {
@@ -46,12 +54,19 @@ When(/^I create a token named Test Token \(HTT\)$/, async function () {
         return;
     }
 
-    // 🔹 Vérifier le solde actuel
-    const balance = await new AccountBalanceQuery().setAccountId("0.0.4482933").execute(client);
-    console.log(`🔍 Solde actuel du compte payeur : ${balance.hbars.toString()}`);
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // // 🔹 Vérifier le solde actuel
+    // const balance = await new AccountBalanceQuery().setAccountId("0.0.4482933").execute(client);
+    // console.log(`🔍 Solde actuel du compte payeur : ${balance.hbars.toString()}`);
+    // 🔹 Vérifier le solde actuel, lu sur le Mirror Node (voir src/mirror.ts)
+    const hbars = await getHbarBalance("0.0.4482933");
+    console.log(`🔍 Solde actuel du compte payeur : ${hbars} hbars`);
 
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // // 🔹 Si solde < 10 HBAR, faire un transfert AVANT la création du token
+    // if (balance.hbars.toTinybars() < Hbar.fromTinybars(100000000).toTinybars()) { // Moins de 10 HBAR
     // 🔹 Si solde < 10 HBAR, faire un transfert AVANT la création du token
-    if (balance.hbars.toTinybars() < Hbar.fromTinybars(100000000).toTinybars()) { // Moins de 10 HBAR
+    if (hbars < 10) { // Moins de 10 HBAR
         console.log("⚠️ Solde insuffisant, transfert de HBAR...");
         await new TransferTransaction()
             .addHbarTransfer(this.firstAccount, Hbar.fromTinybars(-200000000)) // Envoyer 20 HBAR
@@ -270,11 +285,16 @@ Given(/^A first hedera account with more than (\d+) hbar$/, async function (expe
     throw new Error("❌ 'this.account' est undefined ! Vérifie que ce step est bien exécuté avant la création du token.");
     }
 
-    const query = new AccountBalanceQuery().setAccountId(this.account);
-    const balance = await query.execute(client);
-    console.log(`✅ Solde du premier compte : ${balance.hbars.toBigNumber().toNumber()} hbars`);
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // const query = new AccountBalanceQuery().setAccountId(this.account);
+    // const balance = await query.execute(client);
+    // console.log(`✅ Solde du premier compte : ${balance.hbars.toBigNumber().toNumber()} hbars`);
+    // assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, "⚠️ Solde insuffisant !");
+    // Solde HBAR lu sur le Mirror Node (voir src/mirror.ts)
+    const hbars = await getHbarBalance(this.account.toString());
+    console.log(`✅ Solde du premier compte : ${hbars} hbars`);
 
-    assert.ok(balance.hbars.toBigNumber().toNumber() > expectedBalance, "⚠️ Solde insuffisant !");
+    assert.ok(hbars > expectedBalance, "⚠️ Solde insuffisant !");
 });
 
 Given(/^A second Hedera account$/, async function () {
@@ -348,20 +368,46 @@ Given(/^The second account holds (\d+) HTT tokens$/, async function (expectedAmo
         return;
     }
 
-    // ⚠️ S'assurer que le second compte est associé au token
-    const balanceCheck = await new AccountBalanceQuery().setAccountId(this.secondAccount).execute(client);
-    if (balanceCheck.tokens && balanceCheck.tokens.get(this.tokenId) !== undefined) {
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026). L'association est maintenant lue sur le Mirror Node.
+    // // ⚠️ S'assurer que le second compte est associé au token
+    // const balanceCheck = await new AccountBalanceQuery().setAccountId(this.secondAccount).execute(client);
+    // if (balanceCheck.tokens && balanceCheck.tokens.get(this.tokenId) !== undefined) {
+        // console.log(`⚠️ Le second compte est déjà associé au token ${this.tokenId}, association ignorée.`);
+    // } else {
+        // await new TokenAssociateTransaction()
+            // .setAccountId(this.secondAccount)
+            // .setTokenIds([this.tokenId])
+            // .freezeWith(client)
+            // .sign(this.secondKey)
+            // .then(tx => tx.execute(client))
+            // .then(res => res.getReceipt(client));
+        // console.log(`✅ Association réalisée pour le second compte.`);
+    // }
+    // ⚠️ S'assurer que le second compte est associé au token.
+    // L'association est lue sur le Mirror Node (voir src/mirror.ts).
+    const alreadyAssociated =
+        (await getTokenBalance(this.secondAccount.toString(), this.tokenId.toString())) !== undefined;
+    if (alreadyAssociated) {
         console.log(`⚠️ Le second compte est déjà associé au token ${this.tokenId}, association ignorée.`);
     } else {
-        await new TokenAssociateTransaction()
-            .setAccountId(this.secondAccount)
-            .setTokenIds([this.tokenId])
-            .freezeWith(client)
-            .sign(this.secondKey)
-            .then(tx => tx.execute(client))
-            .then(res => res.getReceipt(client));
-
-        console.log(`✅ Association réalisée pour le second compte.`);
+        try {
+            await new TokenAssociateTransaction()
+                .setAccountId(this.secondAccount)
+                .setTokenIds([this.tokenId])
+                .freezeWith(client)
+                .sign(this.secondKey)
+                .then(tx => tx.execute(client))
+                .then(res => res.getReceipt(client));
+            console.log(`✅ Association réalisée pour le second compte.`);
+        } catch (err: any) {
+            // Le Mirror Node a quelques secondes de retard : une association faite juste avant
+            // peut ne pas encore y apparaître. Le réseau répond alors TOKEN_ALREADY_ASSOCIATED_TO_ACCOUNT,
+            // ce qui confirme que le compte est bien associé : on ignore cette erreur, et seulement elle.
+            if (err?.status?.toString() !== Status.TokenAlreadyAssociatedToAccount.toString()) {
+                throw err;
+            }
+            console.log(`⚠️ Le second compte était déjà associé au token ${this.tokenId}.`);
+        }
     }
 
     console.log(`✅ Second compte associé au token ${this.tokenId}`);
@@ -377,17 +423,29 @@ Given(/^The second account holds (\d+) HTT tokens$/, async function (expectedAmo
 
     console.log(`✅ Transféré ${expectedAmount} HTT au second compte`);
 
-    const balance = await new AccountBalanceQuery().setAccountId(this.secondAccount).execute(client);
-     if (balance.tokens === null || balance.tokens.get(this.tokenId) === undefined) {
-    console.error(`❌ Aucun token ${this.tokenId} trouvé pour le second compte. Association manquante ?`);
-    return;
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+    // const balance = await new AccountBalanceQuery().setAccountId(this.secondAccount).execute(client);
+     // if (balance.tokens === null || balance.tokens.get(this.tokenId) === undefined) {
+    // console.error(`❌ Aucun token ${this.tokenId} trouvé pour le second compte. Association manquante ?`);
+    // return;
+    // }
+    // const actualAmount = balance.tokens.get(this.tokenId)?.toNumber() ?? 0;
+    // if (balance.tokens === null || balance.tokens.get(this.tokenId) === undefined) {
+    // console.error(`❌ Aucun token ${this.tokenId} trouvé pour le second compte. Association manquante ?`);
+    // return;
+    // }
+    // console.log(`🔍 Solde du second compte : ${actualAmount} HTT`);
+    // assert.ok(actualAmount >= expectedAmount, 
+        // `⚠️ Erreur : Solde insuffisant ! Attendu "${expectedAmount}", reçu "${actualAmount}"`);
+    // Le transfert vient d'avoir lieu : on attend que le Mirror Node affiche au moins le
+    // montant attendu (quelques secondes de retard possibles, 10 secondes au maximum).
+    const tokenBalance = await waitForTokenBalance(this.secondAccount.toString(), this.tokenId.toString(),
+        (balance) => balance !== undefined && balance >= expectedAmount);
+    if (tokenBalance === undefined) {
+        console.error(`❌ Aucun token ${this.tokenId} trouvé pour le second compte. Association manquante ?`);
+        return;
     }
-    const actualAmount = balance.tokens.get(this.tokenId)?.toNumber() ?? 0;
-
-    if (balance.tokens === null || balance.tokens.get(this.tokenId) === undefined) {
-    console.error(`❌ Aucun token ${this.tokenId} trouvé pour le second compte. Association manquante ?`);
-    return;
-    }
+    const actualAmount = tokenBalance;
 
     console.log(`🔍 Solde du second compte : ${actualAmount} HTT`);
     assert.ok(actualAmount >= expectedAmount, 
@@ -635,24 +693,35 @@ When(/^A transaction is created to transfer (\d+) HTT tokens out of the first an
 });
 
 Then(/^The third account holds (\d+) HTT tokens$/, async function (expectedAmount) {
-   const balance = await new AccountBalanceQuery()
-        .setAccountId(this.thirdAccount)
-        .execute(client);
-    console.log("🔍 Structure complète de balance :", JSON.stringify(balance, null, 2));
-
-    const tokenBalance = balance.tokens?.get(this.tokenId.toString())?.toNumber() ?? 0;
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+   // const balance = await new AccountBalanceQuery()
+        // .setAccountId(this.thirdAccount)
+        // .execute(client);
+    // console.log("🔍 Structure complète de balance :", JSON.stringify(balance, null, 2));
+    // const tokenBalance = balance.tokens?.get(this.tokenId.toString())?.toNumber() ?? 0;
+    // console.log(`🔍 Solde thirdAccount : ${tokenBalance} HTT`);
+    // assert.strictEqual(tokenBalance, Number(expectedAmount));
+    // Le transfert vient d'avoir lieu : on attend que le Mirror Node affiche le solde attendu
+    // (quelques secondes de retard possibles, 10 secondes au maximum).
+    const tokenBalance = (await waitForTokenBalance(this.thirdAccount.toString(), this.tokenId.toString(),
+        (balance) => balance === Number(expectedAmount))) ?? 0;
     console.log(`🔍 Solde thirdAccount : ${tokenBalance} HTT`);
-
     assert.strictEqual(tokenBalance, Number(expectedAmount));
 });
 
 Then(/^The fourth account holds (\d+) HTT tokens$/, async function (expectedAmount) {
-   const balance = await new AccountBalanceQuery()
-        .setAccountId(this.fourthAccount)
-        .execute(client);
-    console.log("🔍 Structure complète de balance :", JSON.stringify(balance, null, 2));
-
-    const tokenBalance = balance.tokens?.get(this.tokenId.toString())?.toNumber() ?? 0// 
+    // Ancien code : AccountBalanceQuery a été supprimée par Hedera (nœuds v0.77, 2026).
+   // const balance = await new AccountBalanceQuery()
+        // .setAccountId(this.fourthAccount)
+        // .execute(client);
+    // console.log("🔍 Structure complète de balance :", JSON.stringify(balance, null, 2));
+    // const tokenBalance = balance.tokens?.get(this.tokenId.toString())?.toNumber() ?? 0// 
+    // console.log(`🔍 Solde fourthAccount : ${tokenBalance} HTT`);
+    // assert.strictEqual(tokenBalance, Number(expectedAmount));
+    // Le transfert vient d'avoir lieu : on attend que le Mirror Node affiche le solde attendu
+    // (quelques secondes de retard possibles, 10 secondes au maximum).
+    const tokenBalance = (await waitForTokenBalance(this.fourthAccount.toString(), this.tokenId.toString(),
+        (balance) => balance === Number(expectedAmount))) ?? 0;
     console.log(`🔍 Solde fourthAccount : ${tokenBalance} HTT`);
     assert.strictEqual(tokenBalance, Number(expectedAmount));
 });
